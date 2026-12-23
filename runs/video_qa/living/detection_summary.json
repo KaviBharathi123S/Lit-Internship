@@ -1,0 +1,17 @@
+{
+    "input_video": "C:\\Users\\Lakshana\\Desktop\\Lit-Internship\\datasets\\videos\\outdoor.mp4",
+    "model": "C:\\Users\\Lakshana\\Desktop\\Lit-Internship\\models\\yolov8n.onnx",
+    "target_group": "living",
+    "confidence_threshold": 0.35,
+    "image_size": 640,
+    "total_frames": 647,
+    "processed_frames": 647,
+    "processing_time_seconds": 49.09,
+    "average_processing_fps": 13.18,
+    "total_detections": 192,
+    "detections_by_class": {
+        "person": 192
+    },
+    "annotated_video": "C:\\Users\\Lakshana\\Desktop\\Lit-Internship\\runs\\video_qa\\living\\annotated_video.mp4",
+    "csv_file": "C:\\Users\\Lakshana\\Desktop\\Lit-Internship\\runs\\video_qa\\living\\detections.csv"
+}
