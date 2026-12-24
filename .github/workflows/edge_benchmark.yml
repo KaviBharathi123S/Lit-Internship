@@ -37,9 +37,10 @@ jobs:
           lscpu > outputs/runner_cpu.txt || true
           cat outputs/runner_cpu.txt
 
-      - name: Export 416x416 ONNX and verify NCNN export
+      - name: Export 320x320 and 416x416 ONNX and verify NCNN export
         run: |
-          python -m src.export_edge_models --weights yolov8n.pt --output-dir models --imgsz 416 --format both
+          python -m src.export_edge_models --weights yolov8n.pt --output-dir models --imgsz 320 416 --format onnx --overwrite
+          python -m src.export_edge_models --weights yolov8n.pt --output-dir models --imgsz 416 --format ncnn --overwrite
           ls -lh models/
 
       - name: Run 500-frame ONNX Runtime benchmark (320 / 416 / 640 x threads 1,2,4)
@@ -102,6 +103,7 @@ jobs:
         with:
           name: edge-benchmark-results
           path: |
+            models/yolov8n_320.onnx
             models/yolov8n_416.onnx
             outputs/benchmark.csv
             outputs/val_metrics.csv

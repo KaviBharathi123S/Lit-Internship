@@ -97,12 +97,13 @@ def postprocess_yolov8(
     raw_output: np.ndarray,
     conf_thresh: float = 0.25,
     iou_thresh: float = 0.45,
+    channels_first: bool = True,
 ) -> list[tuple[int, float, list[float]]]:
     """Decode raw YOLOv8 ONNX output (1, 4+nc, N) and apply class-agnostic NMS."""
     preds = np.squeeze(raw_output, axis=0)
     if preds.ndim != 2:
         return []
-    if preds.shape[0] < preds.shape[1]:
+    if channels_first:
         preds = preds.T
 
     if preds.shape[1] <= 4:
