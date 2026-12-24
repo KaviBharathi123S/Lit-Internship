@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
-from src import benchmark_onnx, export_edge_models
+from src import benchmark_onnx, export_edge_models, generate_visuals
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -243,3 +243,25 @@ def test_committed_onnx_models_match_configured_resolutions() -> None:
         assert actual_imgsz == expected_imgsz, (
             f"{model_path.name} expected {expected_imgsz}x{expected_imgsz}, got {actual_imgsz}x{actual_imgsz}"
         )
+
+
+def test_visual_comparisons_exist_and_render(tmp_path: Path) -> None:
+    """Comparison PNGs should be committed and render_raw_vs_recovered should emit valid images."""
+    raw_png = REPO_ROOT / "docs" / "images" / "raw_vs_recovered_comparison.png"
+    res_png = REPO_ROOT / "docs" / "images" / "resolution_detections_comparison.png"
+    assert raw_png.is_file() and raw_png.stat().st_size > 0
+    assert res_png.is_file() and res_png.stat().st_size > 0
+
+    sample_img = tmp_path / "img.jpg"
+    sample_lbl = tmp_path / "img.txt"
+    sample_yaml = tmp_path / "data.yaml"
+    cv2.imwrite(str(sample_img), np.zeros((100, 100, 3), dtype=np.uint8))
+    sample_lbl.write_text("0 0.5 0.5 0.4 0.4\n", encoding="utf-8")
+    sample_yaml.write_text("nc: 1\nnames:\n  0: person\n", encoding="utf-8")
+
+    out_png = generate_visuals.render_raw_vs_recovered(
+        sample_img, sample_lbl, sample_yaml, tmp_path / "out.png"
+    )
+    assert out_png.is_file()
+    loaded = cv2.imread(str(out_png))
+    assert loaded is not None and loaded.shape[1] == 1288

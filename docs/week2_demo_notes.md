@@ -34,7 +34,7 @@ Branch: `feat/week2-edge-benchmark` → `main`
 
 ### 3. Dataset Recovery: RAW vs RECOVERED (2:00 – 3:15)
 - Explain the upstream bounding-box bug (`xc_bad = x1 + x2/2, w_bad = x2`) fixed by `fix_yolo_box()` in `src/preprocess_and_split.py` and `src/build_phase1_clean.py`.
-- Show `datasets/phase1_clean/` (100 deduplicated images/labels) and `datasets/prepared_dataset/` (80 train / 20 val), plus `datasets/preview_verified/` examples.
+- Show `datasets/phase1_clean/` (100 deduplicated images/labels, `0` out-of-bounds boxes down from `906/1,118` raw) and `datasets/prepared_dataset/` (80 train / 20 val), plus `docs/images/raw_vs_recovered_comparison.png` and `docs/dataset_validation.md`.
 
 ### 4. Performance, 416×416 Trade-Off, Thread Tuning & Edge Prep (3:15 – 5:30)
 - Explain fixing `models/yolov8n_320.onnx` (which previously contained a 640×640 graph) and exporting genuine `models/yolov8n_416.onnx` safely via `src/export_edge_models.py` (without clobbering sibling `.onnx` files).
@@ -43,7 +43,7 @@ Branch: `feat/week2-edge-benchmark` → `main`
   - **416×416 (`yolov8n_416.onnx`, default):** **`59.56 FPS` (`16.79 ms`)** at 2 threads, recall **`0.3782`** (`73/193` TP, precision `0.6460`) — recovers 91.25% of 640's true positives at **2.24×** 640's speed
   - **640×640 (`yolov8n.onnx`):** `26.60 FPS` (`37.59 ms`) at 2 threads, recall `0.4145` (`80/193` TP)
 - Highlight **thread tuning (`runtime.intra_op_threads: 1, 2, 4`):** matching physical core count (`2` threads on 2-core/4-vCPU CPU) beats both `1` and `4` threads (`59.56` vs `39.27` and `58.30 FPS` at 416).
-- Show `--model` CLI override (`python -m src.benchmark_onnx --model models/yolov8n_416.onnx --threads 2 --frames 500`), verified NCNN 416 export (`47.23 FPS` in `outputs/ncnn_benchmark.csv`), and `scripts/deploy_rpi5.sh` ready for `outputs/rpi5_benchmark.csv`.
+- Show `--model` CLI override (`python -m src.benchmark_onnx --model models/yolov8n_416.onnx --threads 2 --frames 500`), `docs/images/resolution_detections_comparison.png` (`7` vs `12` vs `16` detections), verified NCNN 416 export (`47.23 FPS` in `outputs/ncnn_benchmark.csv`), and `scripts/deploy_rpi5.sh` ready for `outputs/rpi5_benchmark.csv`.
 
 ### 5. PR Status & Next Steps (5:30 – 6:30)
 - Review `specs/tasks.md` and `docs/testing_report.md`.

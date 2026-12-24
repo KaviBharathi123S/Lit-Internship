@@ -44,6 +44,8 @@ We resolved this via `src/export_edge_models.py` (isolated temp directory export
 | `yolov8n_416` | 416×416 | 193 | 113 | **73** | **0.6460** | **0.3782** | **59.56 FPS** |
 | `yolov8n_640` | 640×640 | 193 | 136 | 80 | 0.5882 | 0.4145 | 26.60 FPS |
 
+![320 vs 416 vs 640 Detections](images/resolution_detections_comparison.png)
+
 ### 3.3 NCNN 416×416 & Raspberry Pi 5 Summary (`outputs/ncnn_benchmark.csv`)
 
 | Target / Backend | Model | Input Size | Frames | Avg Latency (ms) | FPS | Detections | Source Log |
