@@ -1,0 +1,111 @@
+name: Edge Benchmark and Export
+
+on:
+  push:
+    branches:
+      - feat/week2-edge-benchmark
+    paths:
+      - "src/export_edge_models.py"
+      - "src/benchmark_onnx.py"
+      - "configs/edgesentinel.yaml"
+      - ".github/workflows/edge_benchmark.yml"
+  workflow_dispatch:
+
+jobs:
+  export-and-benchmark:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install runtime and CPU export dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+          pip install ultralytics onnx onnxslim ncnn pnnx
+
+      - name: Capture CPU hardware details
+        run: |
+          mkdir -p outputs
+          lscpu > outputs/runner_cpu.txt || true
+          cat outputs/runner_cpu.txt
+
+      - name: Export 320x320 and 416x416 ONNX and verify NCNN export
+        run: |
+          python -m src.export_edge_models --weights yolov8n.pt --output-dir models --imgsz 320 416 --format onnx --overwrite
+          python -m src.export_edge_models --weights yolov8n.pt --output-dir models --imgsz 416 --format ncnn --overwrite
+          ls -lh models/
+
+      - name: Run 500-frame ONNX Runtime benchmark (320 / 416 / 640 x threads 1,2,4)
+        run: |
+          python -m src.benchmark_onnx \
+            --config configs/edgesentinel.yaml \
+            --output outputs/benchmark.csv \
+            --val-metrics-output outputs/val_metrics.csv
+          cat outputs/benchmark.csv
+          cat outputs/val_metrics.csv
+
+      - name: Run NCNN 416 verification on 500 frames
+        run: |
+          python - <<'PY'
+          import csv, time
+          from pathlib import Path
+          import cv2
+          from ultralytics import YOLO
+
+          video = "datasets/videos/outdoor.mp4"
+          cap = cv2.VideoCapture(video)
+          frames = []
+          while len(frames) < 500:
+              ok, frame = cap.read()
+              if not ok:
+                  break
+              frames.append(frame)
+          cap.release()
+
+          ncnn_dir = Path("models/yolov8n_416_ncnn_model")
+          model = YOLO(str(ncnn_dir), task="detect")
+          for f in frames[:10]:
+              model.predict(f, imgsz=416, conf=0.25, verbose=False)
+
+          t0 = time.perf_counter()
+          total_dets = 0
+          for f in frames:
+              res = model.predict(f, imgsz=416, conf=0.25, verbose=False)
+              total_dets += len(res[0].boxes)
+          elapsed = time.perf_counter() - t0
+          fps = len(frames) / elapsed
+          avg_ms = (elapsed / len(frames)) * 1000.0
+          print(f"NCNN 416 | frames={len(frames)} | fps={fps:.2f} | avg_ms={avg_ms:.2f} | dets={total_dets}")
+          with open("outputs/ncnn_benchmark.csv", "w", newline="", encoding="utf-8") as fh:
+              writer = csv.DictWriter(fh, fieldnames=["model", "format", "imgsz", "frames", "fps", "avg_latency_ms", "total_detections"])
+              writer.writeheader()
+              writer.writerow({
+                  "model": "yolov8n_416_ncnn_model",
+                  "format": "ncnn",
+                  "imgsz": 416,
+                  "frames": len(frames),
+                  "fps": round(fps, 2),
+                  "avg_latency_ms": round(avg_ms, 2),
+                  "total_detections": total_dets,
+              })
+          PY
+
+      - name: Upload benchmark artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-benchmark-results
+          path: |
+            models/yolov8n_320.onnx
+            models/yolov8n_416.onnx
+            outputs/benchmark.csv
+            outputs/val_metrics.csv
+            outputs/ncnn_benchmark.csv
+            outputs/runner_cpu.txt

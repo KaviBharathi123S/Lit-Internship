@@ -1,0 +1,42 @@
+# EdgeSentinel Edge Optimization & Benchmark Configuration
+project:
+  name: EdgeSentinel
+  version: 2.0
+
+model:
+  weights: yolov8n.pt
+  default_onnx: models/yolov8n_416.onnx
+  confidence: 0.25
+  iou: 0.45
+  variants:
+    - name: yolov8n_320
+      path: models/yolov8n_320.onnx
+      imgsz: 320
+    - name: yolov8n_416
+      path: models/yolov8n_416.onnx
+      imgsz: 416
+    - name: yolov8n_640
+      path: models/yolov8n.onnx
+      imgsz: 640
+
+runtime:
+  provider: CPUExecutionProvider
+  intra_op_threads: 4
+  inter_op_threads: 1
+  thread_sweep:
+    - 1
+    - 2
+    - 4
+
+benchmark:
+  video_path: datasets/videos/outdoor.mp4
+  max_frames: 500
+  warmup_frames: 10
+  output_csv: outputs/benchmark.csv
+  rpi5_output_csv: outputs/rpi5_benchmark.csv
+  val_metrics_csv: outputs/val_metrics.csv
+  val_dataset_dir: datasets/prepared_dataset
+
+kpi:
+  target_fps: 15.0
+  max_latency_ms: 65.0
