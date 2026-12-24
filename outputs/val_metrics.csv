@@ -1,0 +1,4 @@
+model,imgsz,gt_boxes,matched_predictions,true_positives,precision,recall
+yolov8n_320,320,193,92,58,0.6304,0.3005
+yolov8n_416,416,193,113,73,0.646,0.3782
+yolov8n_640,640,193,136,80,0.5882,0.4145

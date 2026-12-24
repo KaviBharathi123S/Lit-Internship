@@ -229,3 +229,17 @@ def test_postprocess_yolov8_filters_and_applies_nms() -> None:
     assert len(dets) == 1
     assert dets[0][0] == 0
     assert dets[0][1] == pytest.approx(0.90, abs=1e-5)
+
+
+def test_committed_onnx_models_match_configured_resolutions() -> None:
+    """Committed ONNX variants in models/ should match their configured 320/416/640 input shapes."""
+    cfg = benchmark_onnx.load_config(REPO_ROOT / "configs" / "edgesentinel.yaml")
+    for item in cfg["model"]["variants"]:
+        model_path = REPO_ROOT / item["path"]
+        expected_imgsz = int(item["imgsz"])
+        assert model_path.is_file(), f"Missing committed ONNX model: {model_path}"
+        session = benchmark_onnx.create_onnx_session(model_path, intra_op_threads=1)
+        actual_imgsz = benchmark_onnx.infer_imgsz_from_session(session, fallback=-1)
+        assert actual_imgsz == expected_imgsz, (
+            f"{model_path.name} expected {expected_imgsz}x{expected_imgsz}, got {actual_imgsz}x{actual_imgsz}"
+        )

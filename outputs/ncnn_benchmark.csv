@@ -1,0 +1,2 @@
+model,format,imgsz,frames,fps,avg_latency_ms,total_detections
+yolov8n_416_ncnn_model,ncnn,416,500,47.23,21.17,180
