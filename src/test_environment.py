@@ -11,11 +11,14 @@ MIN_PYTHON = (3, 9)
 
 REQUIRED_PACKAGES = (
     ("cv2", "opencv-python-headless"),
+    ("numpy", "numpy"),
+    ("onnxruntime", "onnxruntime"),
     ("yaml", "pyyaml"),
     ("pytest", "pytest"),
 )
 
 REQUIRED_FILES = (
+    "configs/edgesentinel.yaml",
     "datasets/prepared_dataset/data.yaml",
     "datasets/phase1_clean/data.yaml",
     "datasets/phase1_clean/classes.txt",
@@ -97,16 +100,17 @@ def check_repository_datasets(repo_root: Path) -> list[CheckResult]:
             except Exception as exc:
                 results.append(CheckResult(f"file:{rel_path}", False, f"Cannot parse YAML: {exc}"))
                 continue
-            dataset_path = cfg.get("path")
-            if not is_portable_dataset_path(dataset_path):
-                results.append(
-                    CheckResult(
-                        f"file:{rel_path}",
-                        False,
-                        f"Non-portable dataset path in YAML: {dataset_path!r}",
+            if rel_path.startswith("datasets/"):
+                dataset_path = cfg.get("path")
+                if not is_portable_dataset_path(dataset_path):
+                    results.append(
+                        CheckResult(
+                            f"file:{rel_path}",
+                            False,
+                            f"Non-portable dataset path in YAML: {dataset_path!r}",
+                        )
                     )
-                )
-                continue
+                    continue
         results.append(CheckResult(f"file:{rel_path}", True, "Present and valid"))
 
     for rel_dir in REQUIRED_NONEMPTY_DIRS:
