@@ -4,7 +4,21 @@ import csv
 import time
 from pathlib import Path
 from collections import Counter
-from ultralytics import YOLO
+
+if __package__:
+    from .inference_utils import (
+        COCO80_NAMES,
+        create_detector,
+        draw_detections,
+        resolve_class_ids,
+    )
+else:
+    from inference_utils import (
+        COCO80_NAMES,
+        create_detector,
+        draw_detections,
+        resolve_class_ids,
+    )
 
 
 # ==========================================
@@ -13,17 +27,18 @@ from ultralytics import YOLO
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
-# Choose model: 320 or 640
-MODEL_SIZE = 640
-
-if MODEL_SIZE == 320:
-    MODEL_PATH = BASE_DIR / "models" / "yolov8n_320.onnx"
-    IMGSZ = 320
-else:
-    MODEL_PATH = BASE_DIR / "models" / "yolov8n.onnx"
-    IMGSZ = 640
+# Use the low-resolution model for edge performance.
+MODEL_SIZE = 320
+MODEL_PATH = BASE_DIR / "models" / "yolov8n_320.onnx"
+IMGSZ = 320
 
 CONF = 0.25
+FRAME_WIDTH = 320
+FRAME_HEIGHT = 240
+TARGET_FPS = 15
+MAX_LATENCY_MS = 65
+ORT_INTRA_OP_THREADS = 2
+ORT_INTER_OP_THREADS = 1
 
 # Choose: living, non_living,
 # living_and_non_living, all
@@ -95,16 +110,15 @@ print("Loading YOLO ONNX model...")
 if not MODEL_PATH.exists():
     raise FileNotFoundError(MODEL_PATH)
 
-model = YOLO(str(MODEL_PATH), task="detect")
+detector = create_detector(
+    MODEL_PATH,
+    IMGSZ,
+    CONF,
+    ORT_INTRA_OP_THREADS,
+    ORT_INTER_OP_THREADS,
+)
 
-if selected_names is None:
-    class_ids = None
-else:
-    class_ids = [
-        class_id
-        for class_id, name in model.names.items()
-        if name in selected_names
-    ]
+class_ids = resolve_class_ids(selected_names)
 
 print("Model loaded:", MODEL_PATH.name)
 print("Target group:", TARGET_GROUP)
@@ -119,9 +133,20 @@ cap = cv2.VideoCapture(0)
 if not cap.isOpened():
     raise RuntimeError("Webcam not found!")
 
+cap.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)
+cap.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
+
 print("\nWebcam started.")
 print("Press Q to quit.")
 print("Press S to save screenshot.")
+
+WINDOW_NAME = "EdgeSentinel - Live Webcam Detection"
+cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+cv2.setWindowProperty(
+    WINDOW_NAME,
+    cv2.WND_PROP_ASPECT_RATIO,
+    cv2.WINDOW_FREERATIO,
+)
 
 
 # ==========================================
@@ -150,19 +175,17 @@ while True:
         print("Could not read webcam frame.")
         break
 
-    inference_start = time.perf_counter()
-
-    results = model.predict(
-        source=frame,
-        imgsz=IMGSZ,
-        conf=CONF,
-        classes=class_ids,
-        verbose=False
+    frame = cv2.resize(
+        frame,
+        (FRAME_WIDTH, FRAME_HEIGHT),
+        interpolation=cv2.INTER_AREA
     )
 
-    inference_time = (
-        time.perf_counter() - inference_start
-    )
+    if frame_count == 0:
+        detector.warm_up(frame)
+
+    detections, inference_time = detector.detect(frame)
+    inference_latency_ms = inference_time * 1000
 
     total_inference_time += inference_time
 
@@ -173,62 +196,96 @@ while True:
 
     fps_values.append(inference_fps)
 
-    result = results[0]
-
-    annotated_frame = result.plot()
+    annotated_frame = draw_detections(
+        frame,
+        detections,
+        class_ids,
+        draw_labels=False,
+    )
 
     frame_count += 1
 
     # Extract detected objects
-    if result.boxes is not None:
+    for class_id, confidence, box in detections:
+        if class_ids is not None and class_id not in class_ids:
+            continue
 
-        for box in result.boxes:
+        class_name = COCO80_NAMES[class_id]
+        class_counts[class_name] += 1
+        x1, y1, x2, y2 = box
 
-            class_id = int(box.cls[0].item())
-            confidence = float(box.conf[0].item())
+        csv_rows.append({
+            "frame": frame_count,
+            "class_name": class_name,
+            "confidence": round(confidence, 4),
+            "x1": round(x1, 2),
+            "y1": round(y1, 2),
+            "x2": round(x2, 2),
+            "y2": round(y2, 2)
+        })
 
-            class_name = model.names[class_id]
-
-            class_counts[class_name] += 1
-
-            x1, y1, x2, y2 = (
-                box.xyxy[0].tolist()
-            )
-
-            csv_rows.append({
-                "frame": frame_count,
-                "class_name": class_name,
-                "confidence": round(confidence, 4),
-                "x1": round(x1, 2),
-                "y1": round(y1, 2),
-                "x2": round(x2, 2),
-                "y2": round(y2, 2)
-            })
-
-    # Display FPS and detection information
-    cv2.putText(
+    _, _, window_width, window_height = cv2.getWindowImageRect(WINDOW_NAME)
+    display_frame = cv2.resize(
         annotated_frame,
+        (window_width, window_height),
+        interpolation=cv2.INTER_LINEAR,
+    )
+
+    scale_x = window_width / FRAME_WIDTH
+    scale_y = window_height / FRAME_HEIGHT
+
+    for class_id, confidence, box in detections:
+        if class_ids is not None and class_id not in class_ids:
+            continue
+
+        x1, y1, _, _ = map(int, box)
+        label = f"{COCO80_NAMES[class_id]} {confidence:.2f}"
+        cv2.putText(
+            display_frame,
+            label,
+            (
+                max(10, int(x1 * scale_x)),
+                max(20, int(y1 * scale_y) - 5),
+            ),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.5,
+            (0, 255, 0),
+            2,
+        )
+
+    cv2.putText(
+        display_frame,
         f"FPS: {inference_fps:.1f}",
         (10, 30),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.8,
         (0, 255, 0),
-        2
+        2,
     )
 
     cv2.putText(
-        annotated_frame,
-        f"Model: {MODEL_SIZE} | Group: {TARGET_GROUP}",
+        display_frame,
+        f"Latency: {inference_latency_ms:.1f} ms",
         (10, 60),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        (0, 255, 0),
+        2,
+    )
+
+    cv2.putText(
+        display_frame,
+        f"Model: {MODEL_SIZE} | Group: {TARGET_GROUP}",
+        (10, 90),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.6,
         (255, 255, 0),
-        2
+        2,
     )
 
     cv2.imshow(
-        "EdgeSentinel - Live Webcam Detection",
-        annotated_frame
+        WINDOW_NAME,
+        display_frame
     )
 
     key = cv2.waitKey(1) & 0xFF
@@ -312,6 +369,22 @@ print("Average inference FPS:",
 
 print("Average loop FPS:",
       round(average_loop_fps, 2))
+
+average_latency_ms = (
+    total_inference_time * 1000 / frame_count
+    if frame_count > 0 else 0
+)
+
+print("Average latency:",
+      round(average_latency_ms, 2), "ms")
+
+print(
+    "KPI:",
+    "PASS" if (
+        average_inference_fps >= TARGET_FPS
+        and average_latency_ms < MAX_LATENCY_MS
+    ) else "NOT MET"
+)
 
 print("Total detection records:", len(csv_rows))
 

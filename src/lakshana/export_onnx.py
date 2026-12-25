@@ -2,11 +2,11 @@
 from pathlib import Path
 from ultralytics import YOLO
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parents[2]
 MODEL_PATH = BASE_DIR / "yolov8n.pt"
 OUTPUT_DIR = BASE_DIR / "models"
 
-OUTPUT_DIR.mkdir(exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 if not MODEL_PATH.exists():
     raise FileNotFoundError(f"Model not found: {MODEL_PATH}")
@@ -14,8 +14,7 @@ if not MODEL_PATH.exists():
 model = YOLO(str(MODEL_PATH))
 
 exports = [
-    (320, "yolov8n_320.onnx"),
-    (640, "yolov8n.onnx")
+    (320, "yolov8n_320.onnx")
 ]
 
 for size, filename in exports:

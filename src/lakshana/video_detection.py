@@ -6,7 +6,23 @@ import time
 
 from pathlib import Path
 from collections import Counter
-from ultralytics import YOLO
+
+if __package__:
+    from .inference_utils import (
+        COCO80_NAMES,
+        create_detector,
+        draw_detections,
+        draw_metrics,
+        resolve_class_ids,
+    )
+else:
+    from inference_utils import (
+        COCO80_NAMES,
+        create_detector,
+        draw_detections,
+        draw_metrics,
+        resolve_class_ids,
+    )
 
 
 # =====================================================
@@ -17,7 +33,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 VIDEO_PATH = BASE_DIR / "datasets" / "videos" / "outdoor.mp4"
 
-MODEL_PATH = BASE_DIR / "models" / "yolov8n.onnx"
+MODEL_PATH = BASE_DIR / "models" / "yolov8n_320.onnx"
 
 # Change this for each experiment:
 # living
@@ -28,7 +44,13 @@ MODEL_PATH = BASE_DIR / "models" / "yolov8n.onnx"
 TARGET_GROUP = "living"
 
 CONF = 0.35
-IMGSZ = 640
+IMGSZ = 320
+FRAME_WIDTH = 320
+FRAME_HEIGHT = 240
+TARGET_FPS = 15
+MAX_LATENCY_MS = 65
+ORT_INTRA_OP_THREADS = 2
+ORT_INTER_OP_THREADS = 1
 
 
 # =====================================================
@@ -178,9 +200,12 @@ if not MODEL_PATH.exists():
 
 print("\nLoading YOLO model...")
 
-model = YOLO(
-    str(MODEL_PATH),
-    task="detect"
+detector = create_detector(
+    MODEL_PATH,
+    IMGSZ,
+    CONF,
+    ORT_INTRA_OP_THREADS,
+    ORT_INTER_OP_THREADS,
 )
 
 print("Model loaded successfully!")
@@ -188,19 +213,7 @@ print("Model loaded successfully!")
 print("Target group:", TARGET_GROUP)
 
 
-# Map selected class names to YOLO class IDs
-if selected_names is not None:
-
-    class_ids = [
-        class_id
-        for class_id, name in model.names.items()
-        if name in selected_names
-    ]
-
-else:
-
-    class_ids = None
-
+class_ids = resolve_class_ids(selected_names)
 
 print("Selected class IDs:", class_ids)
 
@@ -257,8 +270,8 @@ fourcc = cv2.VideoWriter_fourcc(
 writer = cv2.VideoWriter(
     str(OUTPUT_VIDEO),
     fourcc,
-    input_fps,
-    (width, height)
+    max(input_fps, TARGET_FPS),
+    (FRAME_WIDTH, FRAME_HEIGHT)
 )
 
 if not writer.isOpened():
@@ -279,6 +292,7 @@ csv_rows = []
 class_counts = Counter()
 
 processed_frames = 0
+total_inference_time = 0
 
 start_time = time.perf_counter()
 
@@ -292,74 +306,78 @@ while True:
     if not success:
         break
 
-    # YOLO prediction
-    results = model.predict(
-        source=frame,
-        imgsz=IMGSZ,
-        conf=CONF,
-        classes=class_ids,
-        verbose=False
+    frame = cv2.resize(
+        frame,
+        (FRAME_WIDTH, FRAME_HEIGHT),
+        interpolation=cv2.INTER_AREA
     )
 
-    result = results[0]
+    if processed_frames == 0:
+        detector.warm_up(frame)
 
-    # Draw bounding boxes
-    annotated_frame = result.plot()
+    detections, inference_time = detector.detect(frame)
+    total_inference_time += inference_time
+
+    inference_latency_ms = inference_time * 1000
+    inference_fps = (
+        1 / inference_time
+        if inference_time > 0 else 0
+    )
+
+    annotated_frame = draw_detections(
+        frame,
+        detections,
+        class_ids,
+    )
+
+    annotated_frame = draw_metrics(
+        annotated_frame,
+        inference_fps,
+        inference_latency_ms,
+    )
 
     writer.write(annotated_frame)
 
     processed_frames += 1
 
     # Extract detections
-    if result.boxes is not None:
+    for class_id, confidence, box in detections:
+        if class_ids is not None and class_id not in class_ids:
+            continue
 
-        for box in result.boxes:
+        class_name = COCO80_NAMES[class_id]
+        class_counts[class_name] += 1
+        x1, y1, x2, y2 = box
 
-            class_id = int(
-                box.cls[0].item()
-            )
+        timestamp = (
+            (processed_frames - 1) / input_fps
+        )
 
-            confidence = float(
-                box.conf[0].item()
-            )
+        csv_rows.append({
 
-            class_name = model.names[class_id]
+            "frame": processed_frames,
 
-            class_counts[class_name] += 1
+            "timestamp_seconds": round(
+                timestamp, 3
+            ),
 
-            x1, y1, x2, y2 = (
-                box.xyxy[0].tolist()
-            )
+            "class_id": class_id,
 
-            timestamp = (
-                (processed_frames - 1) / input_fps
-            )
+            "class_name": class_name,
 
-            csv_rows.append({
+            "confidence": round(
+                confidence, 4
+            ),
 
-                "frame": processed_frames,
+            "x1": round(x1, 2),
 
-                "timestamp_seconds": round(
-                    timestamp, 3
-                ),
+            "y1": round(y1, 2),
 
-                "class_id": class_id,
+            "x2": round(x2, 2),
 
-                "class_name": class_name,
+            "y2": round(y2, 2)
 
-                "confidence": round(
-                    confidence, 4
-                ),
-
-                "x1": round(x1, 2),
-
-                "y1": round(y1, 2),
-
-                "x2": round(x2, 2),
-
-                "y2": round(y2, 2)
-
-            })
+        })
 
     if processed_frames % 50 == 0:
 
@@ -426,6 +444,11 @@ processing_fps = (
     processed_frames / elapsed_time
     if elapsed_time > 0
     else 0
+)
+
+average_latency_ms = (
+    total_inference_time * 1000 / processed_frames
+    if processed_frames > 0 else 0
 )
 
 summary = {
@@ -499,6 +522,14 @@ print("Total detections:", total_detections)
 print("Processing time:", round(elapsed_time, 2), "seconds")
 
 print("Processing FPS:", round(processing_fps, 2))
+print("Average latency:", round(average_latency_ms, 2), "ms")
+print(
+    "KPI:",
+    "PASS" if (
+        processing_fps >= TARGET_FPS
+        and average_latency_ms < MAX_LATENCY_MS
+    ) else "NOT MET"
+)
 
 print("\nDetections by class:")
 
