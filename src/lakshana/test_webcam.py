@@ -1,6 +1,11 @@
 
 import cv2
 
+HEADLESS = any(
+    "GUI:" in line.upper() and "NONE" in line.upper()
+    for line in cv2.getBuildInformation().splitlines()
+)
+
 cap = cv2.VideoCapture(0)
 
 if not cap.isOpened():
@@ -17,10 +22,11 @@ while True:
         print("Unable to read webcam frame.")
         break
 
-    cv2.imshow("EdgeSentinel - Webcam Test", frame)
-
-    if cv2.waitKey(1) & 0xFF == ord("q"):
-        break
+    if not HEADLESS:
+        cv2.imshow("EdgeSentinel - Webcam Test", frame)
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
 
 cap.release()
-cv2.destroyAllWindows()
+if not HEADLESS:
+    cv2.destroyAllWindows()

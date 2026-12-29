@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,9 +12,10 @@ import numpy as np
 import pytest
 import yaml
 
-from src import benchmark_onnx, export_edge_models, generate_visuals
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+from src import benchmark_onnx, export_edge_models, generate_visuals
 
 
 def _write_test_video(path: Path, frame_count: int = 6, width: int = 160, height: int = 120) -> None:

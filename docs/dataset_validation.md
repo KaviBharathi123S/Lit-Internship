@@ -53,7 +53,7 @@ xc = (x1 + x2) / 2,  yc = (y1 + y2) / 2,  w = x2 - x1,  h = y2 - y1
 
 ## 4. Verification Commands
 
-- Audit raw labels: `python src/audit_dataset.py`
+- Audit the clean dataset: `python src/audit_dataset.py`
 - Rebuild clean deduplicated dataset: `python src/build_phase1_clean.py`
 - Rebuild 640×640 80/20 split: `python src/preprocess_and_split.py`
 - Render box verification previews: `python src/verify_boxes.py`

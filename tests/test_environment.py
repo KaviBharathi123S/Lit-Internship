@@ -8,9 +8,10 @@ from pathlib import Path
 
 import yaml
 
-from src import test_environment
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from src import test_environment
 
 
 def _validate_yolo_label_dir(label_dir: Path, img_dir: Path, expected_count: int) -> None:

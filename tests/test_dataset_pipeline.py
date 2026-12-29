@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
 
 from src import audit_dataset, build_phase1_clean, preprocess_and_split, verify_boxes
 
@@ -175,8 +179,8 @@ def test_audit_dataset_reports_missing_and_invalid_lines(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """audit_dataset should report missing labels, invalid box lines, and valid counts."""
-    img_dir = tmp_path / "dataset" / "selected_images"
-    lbl_dir = tmp_path / "dataset" / "labels"
+    img_dir = tmp_path / "datasets" / "phase1_clean" / "images"
+    lbl_dir = tmp_path / "datasets" / "phase1_clean" / "labels"
     lbl_dir.mkdir(parents=True, exist_ok=True)
 
     _write_dummy_jpg(img_dir / "img_01.jpg")
@@ -185,7 +189,7 @@ def test_audit_dataset_reports_missing_and_invalid_lines(
         "0 0.5 0.5 0.2 0.2\n1 0.5 0.5\n",
         encoding="utf-8",
     )
-    (tmp_path / "dataset" / "data.yaml").write_text(
+    (tmp_path / "datasets" / "phase1_clean" / "data.yaml").write_text(
         yaml.safe_dump({"nc": 2, "names": {0: "person", 1: "chair"}}, sort_keys=False),
         encoding="utf-8",
     )

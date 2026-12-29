@@ -6,9 +6,9 @@ from collections import Counter
 import yaml
 
 # Paths relative to repository root
-IMG_DIR = "dataset/selected_images"
-LABEL_DIR = "dataset/labels"
-YAML_PATH = "dataset/data.yaml"
+IMG_DIR = "datasets/phase1_clean/images"
+LABEL_DIR = "datasets/phase1_clean/labels"
+YAML_PATH = "datasets/phase1_clean/data.yaml"
 
 
 def audit_dataset():

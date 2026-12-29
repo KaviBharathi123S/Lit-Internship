@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 import sys
 from dataclasses import dataclass
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 MIN_PYTHON = (3, 9)
 
@@ -79,7 +79,7 @@ def is_portable_dataset_path(path_value: object) -> bool:
     if not isinstance(path_value, str) or not path_value.strip():
         return False
     win_path = PureWindowsPath(path_value)
-    posix_path = Path(path_value)
+    posix_path = PurePosixPath(path_value)
     return not win_path.is_absolute() and not win_path.drive and not posix_path.is_absolute()
 
 

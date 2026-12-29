@@ -5,6 +5,11 @@ import time
 from pathlib import Path
 from collections import Counter
 
+HEADLESS = any(
+    "GUI:" in line.upper() and "NONE" in line.upper()
+    for line in cv2.getBuildInformation().splitlines()
+)
+
 if __package__:
     from .inference_utils import (
         COCO80_NAMES,
@@ -141,12 +146,13 @@ print("Press Q to quit.")
 print("Press S to save screenshot.")
 
 WINDOW_NAME = "EdgeSentinel - Live Webcam Detection"
-cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
-cv2.setWindowProperty(
-    WINDOW_NAME,
-    cv2.WND_PROP_ASPECT_RATIO,
-    cv2.WINDOW_FREERATIO,
-)
+if not HEADLESS:
+    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty(
+        WINDOW_NAME,
+        cv2.WND_PROP_ASPECT_RATIO,
+        cv2.WINDOW_FREERATIO,
+    )
 
 
 # ==========================================
@@ -283,12 +289,13 @@ while True:
         2,
     )
 
-    cv2.imshow(
-        WINDOW_NAME,
-        display_frame
-    )
-
-    key = cv2.waitKey(1) & 0xFF
+    key = -1
+    if not HEADLESS:
+        cv2.imshow(
+            WINDOW_NAME,
+            display_frame
+        )
+        key = cv2.waitKey(1) & 0xFF
 
     if key == ord("s"):
 
@@ -313,7 +320,8 @@ while True:
 # ==========================================
 
 cap.release()
-cv2.destroyAllWindows()
+if not HEADLESS:
+    cv2.destroyAllWindows()
 
 
 # ==========================================
