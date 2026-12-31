@@ -35,10 +35,6 @@ def create_app(events_log_path: Path | None = None) -> FastAPI:
     application = FastAPI(
         title="EdgeSentinel Event Receiver",
         version=SCHEMA_VERSION,
-        description=(
-            "Week 4 FastAPI backend (M5) that validates and persists structured "
-            "restricted-zone object detection events from M1/M3/M4."
-        ),
     )
     application.state.event_store = store
 
