@@ -21,6 +21,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Generated preview / training run outputs
+# Generated preview / training / runtime event outputs
 datasets/preview_verified/
 runs/
+outputs/events.jsonl

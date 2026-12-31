@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0.0",
+  "event_type": "zone_intrusion",
+  "severity": "high",
+  "device_id": "rpi5-edge-01",
+  "source": "video",
+  "frame_id": 142,
+  "model": "models/yolov8n_416.onnx",
+  "detection": {
+    "class_name": "person",
+    "class_id": 0,
+    "confidence": 0.87,
+    "bbox": [180.5, 110.0, 295.0, 390.5],
+    "coordinates": {
+      "x": 237.75,
+      "y": 390.5
+    }
+  },
+  "zone": {
+    "zone_id": "restricted_gate_a",
+    "zone_name": "Restricted Entry Gate A",
+    "inside_zone": true,
+    "polygon": [
+      [150.0, 250.0],
+      [420.0, 250.0],
+      [420.0, 460.0],
+      [150.0, 460.0]
+    ]
+  },
+  "metadata": {
+    "latency_ms": 16.79,
+    "fps": 59.56
+  }
+}

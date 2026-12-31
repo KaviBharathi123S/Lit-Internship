@@ -28,3 +28,15 @@ Branch: `feat/week2-edge-benchmark` (integrating `feature/week2-webcam-video-qa`
 - [x] GitHub Actions CI (`.github/workflows/ci.yml`), benchmark workflow (`.github/workflows/edge_benchmark.yml`), and visual generator (`.github/workflows/generate_visuals.yml`)
 - [x] Complete `specs/spec.md`, `specs/plan.md`, `README.md`, and `docs/week2_demo_notes.md`
 - [x] Generate RAW vs RECOVERED and 320/416/640 detection visual comparisons (`docs/images/`) and merge PR into `main`
+
+---
+
+# EdgeSentinel Week 4 — Zone Detection & Event Integration
+
+Branch: `feat/week4-m5-event-receiver` → `main`
+
+- [ ] **M1 (Event Integration):** Design event pipeline wiring detection + zone output to `POST /events`
+- [ ] **M2 (Dataset & Testing):** Collect zone-related images/videos and positive/negative test scenarios
+- [ ] **M3 (Detection Processing):** Extract bounding boxes, class names, confidence scores, and anchor coordinates
+- [ ] **M4 (Zone Detection):** Implement polygon drawing and point-in-polygon zone entry detection
+- [x] **M5 (Backend Development — `Stewartsson`):** Define JSON event schema (`schemas/zone_event.schema.json`, `src/backend/schemas.py`), build FastAPI event receiver (`src/backend/app.py`, `src/backend/storage.py`), document API (`docs/week4_event_api.md`), and add tests (`tests/test_event_receiver.py`)

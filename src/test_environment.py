@@ -15,10 +15,15 @@ REQUIRED_PACKAGES = (
     ("onnxruntime", "onnxruntime"),
     ("yaml", "pyyaml"),
     ("pytest", "pytest"),
+    ("fastapi", "fastapi"),
+    ("uvicorn", "uvicorn"),
+    ("httpx", "httpx"),
 )
 
 REQUIRED_FILES = (
     "configs/edgesentinel.yaml",
+    "schemas/zone_event.schema.json",
+    "schemas/sample_zone_event.json",
     "datasets/prepared_dataset/data.yaml",
     "datasets/phase1_clean/data.yaml",
     "datasets/phase1_clean/classes.txt",
