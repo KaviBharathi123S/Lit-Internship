@@ -185,18 +185,19 @@ def annotate_zone_frame(
         cv2.circle(canvas, (ax, ay), 5, box_color, -1)
 
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+        tx = max(0, min(x1, canvas.shape[1] - tw - 6))
         ty = max(y1 - 6, th + 6)
         cv2.rectangle(
             canvas,
-            (x1, ty - th - 4),
-            (min(canvas.shape[1] - 1, x1 + tw + 6), ty + 2),
+            (tx, ty - th - 4),
+            (min(canvas.shape[1] - 1, tx + tw + 6), ty + 2),
             box_color,
             -1,
         )
         cv2.putText(
             canvas,
             label,
-            (x1 + 3, ty - 2),
+            (tx + 3, ty - 2),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.5,
             (255, 255, 255),
@@ -213,15 +214,26 @@ def annotate_zone_frame(
     if latency_ms is not None:
         status_text += f" | {latency_ms:.1f} ms"
 
+    max_banner_w = max(80, canvas.shape[1] - 20)
+    banner_scale = 0.58
+    (bw, _), _ = cv2.getTextSize(status_text, cv2.FONT_HERSHEY_SIMPLEX, banner_scale, 2)
+    if bw > max_banner_w:
+        banner_scale = max(0.32, banner_scale * (max_banner_w / bw))
+    banner_thickness = 1 if banner_scale < 0.45 else 2
+    (_, bh), _ = cv2.getTextSize(
+        status_text, cv2.FONT_HERSHEY_SIMPLEX, banner_scale, banner_thickness
+    )
+    banner_y = (36 + bh) // 2
+
     banner = np.full((36, canvas.shape[1], 3), banner_bg, dtype=np.uint8)
     cv2.putText(
         banner,
         status_text,
-        (10, 24),
+        (10, banner_y),
         cv2.FONT_HERSHEY_SIMPLEX,
-        0.58,
+        banner_scale,
         (255, 255, 255),
-        2,
+        banner_thickness,
         cv2.LINE_AA,
     )
     return np.vstack([banner, canvas])
