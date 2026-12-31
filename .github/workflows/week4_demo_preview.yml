@@ -1,0 +1,42 @@
+name: Week 4 Demo Preview
+
+on:
+  push:
+    branches:
+      - feat/week4-integration-demo
+    paths:
+      - "src/week4_zone_demo.py"
+      - "configs/zone_demo.yaml"
+      - ".github/workflows/week4_demo_preview.yml"
+  workflow_dispatch:
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Week 4 scenario demo in-process
+        run: python -m src.week4_zone_demo --scenario-demo --in-process --max-frames 30
+
+      - name: Upload Week 4 demo screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: week4-demo-outputs
+          path: |
+            outputs/week4_demo/positive_intrusion.png
+            outputs/week4_demo/negative_clear.png
+            outputs/events.jsonl

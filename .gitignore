@@ -25,3 +25,4 @@ Thumbs.db
 datasets/preview_verified/
 runs/
 outputs/events.jsonl
+outputs/week4_demo/

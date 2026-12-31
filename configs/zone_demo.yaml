@@ -1,0 +1,35 @@
+# EdgeSentinel Week 4 — Zone Detection & Event Integration Demo Configuration
+
+model:
+  path: models/yolov8n_416.onnx
+  imgsz: 416
+  confidence: 0.25
+  intra_op_threads: 2
+
+zone:
+  zone_id: restricted_gate_a
+  zone_name: Restricted Entry Gate A
+  # Normalized [x, y] vertices in [0.0, 1.0] (automatically scaled to frame size).
+  polygon:
+    - [0.55, 0.30]
+    - [0.96, 0.30]
+    - [0.96, 0.95]
+    - [0.55, 0.95]
+
+events:
+  device_id: laptop-edge-01
+  api_url: http://127.0.0.1:8000
+  target_classes:
+    - person
+    - bicycle
+    - car
+    - motorcycle
+    - bus
+    - truck
+
+demo:
+  positive_image: datasets/phase1_clean/images/image_000002.jpg
+  negative_image: datasets/phase1_clean/images/image_000019.jpg
+  video_path: datasets/videos/outdoor.mp4
+  max_video_frames: 60
+  output_dir: outputs/week4_demo
